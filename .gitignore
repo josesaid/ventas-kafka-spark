@@ -1,0 +1,11 @@
+# Build de Maven
+target/
+
+# IDE y sistema
+.idea/
+*.iml
+.DS_Store
+
+# Borradores de diseño de docs/
+docs/index-anterior-azul.html
+docs/paleta-3-indigo-naranja.html

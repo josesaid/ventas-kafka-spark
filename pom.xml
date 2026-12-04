@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.josesaid</groupId>
+    <artifactId>ventas-kafka-spark</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>ventas-kafka-spark</name>
+    <description>Simulación de microservicios de ventas con Kafka (Spring Boot) y analítica con Spark</description>
+
+    <modules>
+        <module>simulacion-kafka</module>
+        <module>analitica-spark</module>
+    </modules>
+</project>

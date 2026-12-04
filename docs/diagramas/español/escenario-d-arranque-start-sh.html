@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escenario D · Arranque con start.sh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: single reading column; each diagram in its own figure, scrolling sideways if it does not fit */
+:root {
+  --bg: #f5f7f9;
+  --surface: #ffffff;
+  --ink: #18212b;
+  --muted: #5b6876;
+  --line: #d3dae2;
+  --accent: #2456a6;      /* transaction boundary */
+  --accent-soft: #e6eefa;
+  --ok: #1f7a4d;   --ok-soft: #e3f3ea;
+  --warn: #a86410; --warn-soft: #fbefdc;
+  --bad: #b3322c;  --bad-soft: #f8e3e1;
+  --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #11161c; --surface: #19212a; --ink: #e4e9ef; --muted: #9aa7b5; --line: #33404d;
+    --accent: #7fa8ec; --accent-soft: #1c2a40;
+    --ok: #5cc48f; --ok-soft: #173326;
+    --warn: #e5a54f; --warn-soft: #3a2b15;
+    --bad: #ef7d74; --bad-soft: #3d1f1d;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #11161c; --surface: #19212a; --ink: #e4e9ef; --muted: #9aa7b5; --line: #33404d;
+  --accent: #7fa8ec; --accent-soft: #1c2a40;
+  --ok: #5cc48f; --ok-soft: #173326;
+  --warn: #e5a54f; --warn-soft: #3a2b15;
+  --bad: #ef7d74; --bad-soft: #3d1f1d;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 1060px; margin: 0 auto; padding-block: 48px 72px; display: grid; gap: 56px; }
+header { display: grid; gap: 12px; max-width: 68ch; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font-family: var(--display); font-weight: 600; font-size: clamp(30px, 5vw, 42px); line-height: 1.1; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lede { color: var(--muted); font-size: 17px; }
+code { font-family: var(--mono); font-size: .9em; }
+
+section { display: grid; gap: 16px; }
+section > p { max-width: 68ch; color: var(--muted); }
+
+figure { margin: 0; display: grid; gap: 10px; }
+.canvas { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; padding: 16px; }
+.canvas svg { display: block; width: 100%; height: auto; min-width: 760px; color: var(--ink); }
+figcaption { font-size: 14px; color: var(--muted); max-width: 72ch; }
+
+/* SVG styling through page tokens */
+.dg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.dg .lbl { font-size: 11.5px; fill: var(--muted); }
+.dg .title { font-family: var(--body); font-weight: 600; font-size: 14px; }
+.dg .tx-lbl { font-size: 11px; fill: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+.dg .box { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
+.dg .tbl { fill: var(--bg); stroke: var(--muted); stroke-width: 1; }
+.dg .tx { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.dg .edge { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.dg .edge.soft { stroke: var(--muted); stroke-dasharray: 4 3; }
+.dg .head { fill: var(--ink); }
+.dg .head.soft { fill: var(--muted); }
+.dg .cell { fill: var(--surface); stroke: var(--muted); stroke-width: 1; }
+.dg .cell.dup { fill: var(--warn-soft); stroke: var(--warn); }
+.dg .st { stroke-width: 1.6; }
+.dg .st.n { fill: var(--surface); stroke: var(--ink); }
+.dg .st.ok { fill: var(--ok-soft); stroke: var(--ok); }
+.dg .st.warn { fill: var(--warn-soft); stroke: var(--warn); }
+.dg .st.bad { fill: var(--bad-soft); stroke: var(--bad); }
+.dg .t-ok { fill: var(--ok); font-weight: 500; }
+.dg .t-warn { fill: var(--warn); font-weight: 500; }
+.dg .t-bad { fill: var(--bad); font-weight: 500; }
+
+/* Scenario table */
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 14.5px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td.who { font-family: var(--display); font-weight: 600; white-space: nowrap; }
+td.who span { display: block; font-family: var(--mono); font-weight: 400; font-size: 12px; color: var(--muted); }
+.offs { display: flex; gap: 4px; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.offs b { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--muted); border-radius: 3px; font-weight: 400; }
+.offs b.dup { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+.offs em { font-style: normal; color: var(--muted); }
+.pill { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px solid; white-space: nowrap; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); }
+.pill.warn { color: var(--warn); background: var(--warn-soft); }
+.pill.bad { color: var(--bad); background: var(--bad-soft); }
+
+.result { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; font-family: var(--mono); font-size: 14px; color: var(--muted); }
+.result strong { font-family: var(--display); font-size: 28px; color: var(--ink); font-weight: 600; }
+
+/* Sequence diagrams */
+.canvas svg.seq { min-width: 1020px; }
+.dg .life { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; }
+.dg .edge.bad { stroke: var(--bad); }
+.dg .edge.bad.soft { stroke: var(--bad); stroke-dasharray: 4 3; }
+.dg .head.bad { fill: var(--bad); }
+.dg .ml { font-size: 11.5px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.dg .ml.soft { fill: var(--muted); }
+.dg .ml.bad { fill: var(--bad); }
+.dg .ml.ok { fill: var(--ok); }
+.dg .phase { fill: var(--bg); stroke: var(--line); stroke-width: 1; }
+.dg .phase-t { font-family: var(--body); font-weight: 600; font-size: 12.5px; fill: var(--ink); }
+.dg .frame { fill: none; stroke: var(--accent); stroke-width: 1.3; stroke-dasharray: 6 4; }
+.dg .frame.alt { stroke: var(--warn); }
+.dg .tag { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+.dg .tag.alt { fill: var(--warn-soft); stroke: var(--warn); }
+.dg .tag-t { font-size: 10.5px; fill: var(--accent); letter-spacing: .05em; text-transform: uppercase; }
+.dg .tag-t.alt { fill: var(--warn); }
+.dg .x { stroke: var(--bad); stroke-width: 2.4; }
+nav.scen { display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--mono); font-size: 13px; }
+nav.scen a { color: var(--ink); text-decoration: none; border: 1px solid var(--line); background: var(--surface); padding: 4px 10px; border-radius: 4px; }
+nav.scen a[aria-current="page"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+nav.scen a:hover { border-color: var(--accent); }
+ul.points { margin: 0; padding-left: 20px; max-width: 72ch; display: grid; gap: 6px; }
+.dg .edge.warn { stroke: var(--warn); }
+.dg .edge.warn.soft { stroke: var(--warn); stroke-dasharray: 4 3; }
+.dg .head.warn { fill: var(--warn); }
+.dg .ml.warn { fill: var(--warn); }
+.dg .edge.ok { stroke: var(--ok); }
+.dg .head.ok { fill: var(--ok); }
+.dg .edge.bad.solid { stroke: var(--bad); stroke-dasharray: none; }
+section a { color: var(--accent); }
+.pill.n { color: var(--ink); background: var(--surface); }
+
+
+.dg .ml.warn { fill: var(--warn); }
+.dg .ml.start { text-anchor: start; }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+th.num { text-align: right; }
+tr.total td { font-weight: 600; }
+
+main { max-width: 1340px; }
+header, nav.scen, section > h2, ul.points, figcaption { max-width: 1060px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="eyebrow">ventas-kafka-spark · diagrama de secuencia</span>
+    <h1>Escenario D · Arranque con start.sh</h1>
+    <p class="lede">Cómo start.sh orquesta una corrida completa desde cero: limpia, construye, espera a que Kafka esté sano, corre la simulación y al final la analítica.</p>
+  </header>
+  <nav class="scen"><a href="flujo-espa%C3%B1ol.html">Vista general</a><a href="escenario-a-venta-exitosa.html">A</a><a href="escenario-b-sin-stock.html">B</a><a href="escenario-c-analitica-spark.html">C</a><a href="escenario-d-arranque-start-sh.html" aria-current="page">D</a><a href="../../index.html">Documentación</a><a href="../english/scenario-d-start-sh-startup.html" lang="en">English</a></nav>
+  <section>
+    <figure>
+      <div class="canvas">
+<svg class="dg seq" viewBox="0 0 1160 1148" style="min-width:1120px" role="img" aria-label="Escenario D · Arranque con start.sh: Cómo start.sh orquesta una corrida completa desde cero: limpia, construye, espera a que Kafka esté sano, corre la simulación y al final la analítica.">
+<defs>
+<marker id="Pah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="Pahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head soft" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="Pahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head bad" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="Pahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head warn" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="Paho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head ok" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+<line class="life" x1="105" y1="66" x2="105" y2="1148"/>
+<line class="life" x1="295" y1="66" x2="295" y2="1148"/>
+<line class="life" x1="485" y1="66" x2="485" y2="1148"/>
+<line class="life" x1="675" y1="66" x2="675" y2="1148"/>
+<line class="life" x1="865" y1="66" x2="865" y2="1148"/>
+<line class="life" x1="1055" y1="66" x2="1055" y2="1148"/>
+<rect class="frame alt" x="16" y="172" width="368" height="66" rx="5"/><rect class="tag alt" x="16" y="172" width="148.0" height="18" rx="3"/><text class="tag-t alt" x="24" y="185">alt · Docker apagado</text>
+<rect class="frame" x="206" y="250" width="178" height="78" rx="5"/><rect class="tag" x="206" y="250" width="134.8" height="18" rx="3"/><text class="tag-t" x="214" y="263">opt · --verbose=no</text>
+<rect class="box" x="22" y="14" width="166" height="52" rx="4"/><text class="title" x="105" y="36" text-anchor="middle">Usuario</text><text class="lbl" x="105" y="54" text-anchor="middle">terminal</text>
+<rect class="box" x="212" y="14" width="166" height="52" rx="4"/><text class="title" x="295" y="36" text-anchor="middle">start.sh</text><text class="lbl" x="295" y="54" text-anchor="middle">--verbose=no</text>
+<rect class="box" x="402" y="14" width="166" height="52" rx="4"/><text class="title" x="485" y="36" text-anchor="middle">Docker Compose</text><text class="lbl" x="485" y="54" text-anchor="middle">docker compose</text>
+<rect class="box" x="592" y="14" width="166" height="52" rx="4"/><text class="title" x="675" y="36" text-anchor="middle">kafka</text><text class="lbl" x="675" y="54" text-anchor="middle">apache/kafka:3.8.0</text>
+<rect class="box" x="782" y="14" width="166" height="52" rx="4"/><text class="title" x="865" y="36" text-anchor="middle">simulacion</text><text class="lbl" x="865" y="54" text-anchor="middle">Spring Boot 3.4</text>
+<rect class="box" x="972" y="14" width="166" height="52" rx="4"/><text class="title" x="1055" y="36" text-anchor="middle">analitica</text><text class="lbl" x="1055" y="54" text-anchor="middle">Spark 4.0</text>
+<line class="edge" x1="105" y1="108" x2="293" y2="108" marker-end="url(#Pah)"/>
+<text class="ml" x="200" y="101" text-anchor="middle">./start.sh</text>
+<path class="edge" d="M295 134 H329 V156 H298" marker-end="url(#Pah)"/>
+<text class="ml" x="337" y="149" text-anchor="start">docker info</text>
+<line class="edge soft bad" x1="295" y1="218" x2="107" y2="218" marker-end="url(#Pahb)"/>
+<text class="ml bad" x="200" y="211" text-anchor="middle">Error: Docker no está corriendo · exit 1</text>
+<path class="edge" d="M295 288 H329 V310 H298" marker-end="url(#Pah)"/>
+<text class="ml" x="337" y="303" text-anchor="start">logs en WARN/ERROR · COMPOSE_PROGRESS=quiet</text>
+<rect class="phase" x="10" y="344" width="1140" height="24" rx="3"/>
+<text class="phase-t" x="22" y="361">Arranque limpio</text>
+<line class="edge" x1="295" y1="394" x2="483" y2="394" marker-end="url(#Pah)"/>
+<text class="ml" x="390" y="387" text-anchor="middle">down -v --remove-orphans</text>
+<line class="edge" x1="295" y1="428" x2="483" y2="428" marker-end="url(#Pah)"/>
+<text class="ml" x="390" y="421" text-anchor="middle">build</text>
+<line class="edge soft" x1="485" y1="462" x2="297" y2="462" marker-end="url(#Pahs)"/>
+<text class="ml soft" x="390" y="455" text-anchor="middle">imágenes simulacion y analitica</text>
+<rect class="phase" x="10" y="484" width="1140" height="24" rx="3"/>
+<text class="phase-t" x="22" y="501">Kafka</text>
+<line class="edge" x1="295" y1="534" x2="483" y2="534" marker-end="url(#Pah)"/>
+<text class="ml" x="390" y="527" text-anchor="middle">up -d --wait kafka</text>
+<line class="edge" x1="485" y1="568" x2="673" y2="568" marker-end="url(#Pah)"/>
+<text class="ml" x="580" y="561" text-anchor="middle">crear y arrancar</text>
+<path class="edge" d="M675 594 H709 V616 H678" marker-end="url(#Pah)"/>
+<text class="ml" x="717" y="609" text-anchor="start">healthcheck cada 5 s · hasta 30 intentos</text>
+<line class="edge soft" x1="675" y1="648" x2="487" y2="648" marker-end="url(#Pahs)"/>
+<text class="ml ok" x="580" y="641" text-anchor="middle">healthy</text>
+<line class="edge soft" x1="485" y1="682" x2="297" y2="682" marker-end="url(#Pahs)"/>
+<text class="ml soft" x="390" y="675" text-anchor="middle">listo</text>
+<rect class="phase" x="10" y="704" width="1140" height="24" rx="3"/>
+<text class="phase-t" x="22" y="721">Simulación (escenario A)</text>
+<line class="edge" x1="295" y1="754" x2="483" y2="754" marker-end="url(#Pah)"/>
+<text class="ml" x="390" y="747" text-anchor="middle">run --rm --no-deps simulacion</text>
+<line class="edge" x1="485" y1="788" x2="863" y2="788" marker-end="url(#Pah)"/>
+<text class="ml" x="675" y="781" text-anchor="middle">java -jar app.jar</text>
+<line class="edge" x1="865" y1="822" x2="677" y2="822" marker-end="url(#Pah)"/>
+<text class="ml" x="770" y="815" text-anchor="middle">crea 5 topics · publica la venta</text>
+<line class="edge soft" x1="865" y1="856" x2="487" y2="856" marker-end="url(#Pahs)"/>
+<text class="ml ok" x="675" y="849" text-anchor="middle">exit 0 · Flujo completado</text>
+<rect class="phase" x="10" y="878" width="1140" height="24" rx="3"/>
+<text class="phase-t" x="22" y="895">Analítica (escenario C)</text>
+<line class="edge" x1="295" y1="928" x2="483" y2="928" marker-end="url(#Pah)"/>
+<text class="ml" x="390" y="921" text-anchor="middle">run --rm --no-deps analitica</text>
+<line class="edge" x1="485" y1="962" x2="1053" y2="962" marker-end="url(#Pah)"/>
+<text class="ml" x="770" y="955" text-anchor="middle">java --add-opens … -jar</text>
+<line class="edge" x1="1055" y1="996" x2="677" y2="996" marker-end="url(#Pah)"/>
+<text class="ml" x="865" y="989" text-anchor="middle">lee payment.processed</text>
+<line class="edge soft" x1="1055" y1="1030" x2="487" y2="1030" marker-end="url(#Pahs)"/>
+<text class="ml ok" x="770" y="1023" text-anchor="middle">tabla por producto · exit 0</text>
+<line class="edge soft" x1="295" y1="1064" x2="107" y2="1064" marker-end="url(#Pahs)"/>
+<text class="ml ok" x="200" y="1057" text-anchor="middle">Listo. Kafka sigue corriendo; usa ./stop.sh</text>
+<rect class="st ok" x="10" y="1090" width="1140" height="28" rx="4"/>
+<text class="t-ok" x="580" y="1110" text-anchor="middle">Resultado: simulacion y analitica se eliminan al terminar; kafka queda arriba hasta ./stop.sh</text>
+</svg>
+      </div>
+      <figcaption>Flechas sólidas: llamadas o mensajes publicados. Punteadas: respuestas o retornos. Verde: éxito. Rojo: rechazos y errores. Cajas ámbar punteadas: ramas alternativas; cajas azules punteadas: pasos opcionales o bucles.</figcaption>
+    </figure>
+  </section>
+  <section>
+    <h2>Qué observar</h2>
+    <ul class="points"><li><code>down -v</code> al inicio borra el volumen de Kafka; sin eso la analítica sumaría los pagos de corridas anteriores.</li><li><code>up -d --wait kafka</code> no regresa hasta que el healthcheck (<code>kafka-broker-api-versions.sh</code>) pasa.</li><li><code>run --no-deps</code> corre cada servicio en orden, sin que Compose vuelva a levantar dependencias; el orden lo impone el script.</li><li>Con <code>set -euo pipefail</code>, si la simulación sale con error el script se detiene y no corre la analítica. En modo silencioso, si falla el build se imprime su log completo.</li><li><code>./stop.sh</code> hace <code>down -v --remove-orphans</code>: detiene Kafka y borra contenedores, red y volúmenes.</li></ul>
+  </section>
+</main>
+</body>
+</html>

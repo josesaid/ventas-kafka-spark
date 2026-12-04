@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escenario C · Analítica en Spark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: single reading column; each diagram in its own figure, scrolling sideways if it does not fit */
+:root {
+  --bg: #f5f7f9;
+  --surface: #ffffff;
+  --ink: #18212b;
+  --muted: #5b6876;
+  --line: #d3dae2;
+  --accent: #2456a6;      /* transaction boundary */
+  --accent-soft: #e6eefa;
+  --ok: #1f7a4d;   --ok-soft: #e3f3ea;
+  --warn: #a86410; --warn-soft: #fbefdc;
+  --bad: #b3322c;  --bad-soft: #f8e3e1;
+  --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #11161c; --surface: #19212a; --ink: #e4e9ef; --muted: #9aa7b5; --line: #33404d;
+    --accent: #7fa8ec; --accent-soft: #1c2a40;
+    --ok: #5cc48f; --ok-soft: #173326;
+    --warn: #e5a54f; --warn-soft: #3a2b15;
+    --bad: #ef7d74; --bad-soft: #3d1f1d;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #11161c; --surface: #19212a; --ink: #e4e9ef; --muted: #9aa7b5; --line: #33404d;
+  --accent: #7fa8ec; --accent-soft: #1c2a40;
+  --ok: #5cc48f; --ok-soft: #173326;
+  --warn: #e5a54f; --warn-soft: #3a2b15;
+  --bad: #ef7d74; --bad-soft: #3d1f1d;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 1060px; margin: 0 auto; padding-block: 48px 72px; display: grid; gap: 56px; }
+header { display: grid; gap: 12px; max-width: 68ch; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font-family: var(--display); font-weight: 600; font-size: clamp(30px, 5vw, 42px); line-height: 1.1; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lede { color: var(--muted); font-size: 17px; }
+code { font-family: var(--mono); font-size: .9em; }
+
+section { display: grid; gap: 16px; }
+section > p { max-width: 68ch; color: var(--muted); }
+
+figure { margin: 0; display: grid; gap: 10px; }
+.canvas { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; padding: 16px; }
+.canvas svg { display: block; width: 100%; height: auto; min-width: 760px; color: var(--ink); }
+figcaption { font-size: 14px; color: var(--muted); max-width: 72ch; }
+
+/* SVG styling through page tokens */
+.dg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.dg .lbl { font-size: 11.5px; fill: var(--muted); }
+.dg .title { font-family: var(--body); font-weight: 600; font-size: 14px; }
+.dg .tx-lbl { font-size: 11px; fill: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+.dg .box { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
+.dg .tbl { fill: var(--bg); stroke: var(--muted); stroke-width: 1; }
+.dg .tx { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.dg .edge { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.dg .edge.soft { stroke: var(--muted); stroke-dasharray: 4 3; }
+.dg .head { fill: var(--ink); }
+.dg .head.soft { fill: var(--muted); }
+.dg .cell { fill: var(--surface); stroke: var(--muted); stroke-width: 1; }
+.dg .cell.dup { fill: var(--warn-soft); stroke: var(--warn); }
+.dg .st { stroke-width: 1.6; }
+.dg .st.n { fill: var(--surface); stroke: var(--ink); }
+.dg .st.ok { fill: var(--ok-soft); stroke: var(--ok); }
+.dg .st.warn { fill: var(--warn-soft); stroke: var(--warn); }
+.dg .st.bad { fill: var(--bad-soft); stroke: var(--bad); }
+.dg .t-ok { fill: var(--ok); font-weight: 500; }
+.dg .t-warn { fill: var(--warn); font-weight: 500; }
+.dg .t-bad { fill: var(--bad); font-weight: 500; }
+
+/* Scenario table */
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 14.5px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td.who { font-family: var(--display); font-weight: 600; white-space: nowrap; }
+td.who span { display: block; font-family: var(--mono); font-weight: 400; font-size: 12px; color: var(--muted); }
+.offs { display: flex; gap: 4px; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.offs b { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--muted); border-radius: 3px; font-weight: 400; }
+.offs b.dup { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+.offs em { font-style: normal; color: var(--muted); }
+.pill { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px solid; white-space: nowrap; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); }
+.pill.warn { color: var(--warn); background: var(--warn-soft); }
+.pill.bad { color: var(--bad); background: var(--bad-soft); }
+
+.result { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; font-family: var(--mono); font-size: 14px; color: var(--muted); }
+.result strong { font-family: var(--display); font-size: 28px; color: var(--ink); font-weight: 600; }
+
+/* Sequence diagrams */
+.canvas svg.seq { min-width: 1020px; }
+.dg .life { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; }
+.dg .edge.bad { stroke: var(--bad); }
+.dg .edge.bad.soft { stroke: var(--bad); stroke-dasharray: 4 3; }
+.dg .head.bad { fill: var(--bad); }
+.dg .ml { font-size: 11.5px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.dg .ml.soft { fill: var(--muted); }
+.dg .ml.bad { fill: var(--bad); }
+.dg .ml.ok { fill: var(--ok); }
+.dg .phase { fill: var(--bg); stroke: var(--line); stroke-width: 1; }
+.dg .phase-t { font-family: var(--body); font-weight: 600; font-size: 12.5px; fill: var(--ink); }
+.dg .frame { fill: none; stroke: var(--accent); stroke-width: 1.3; stroke-dasharray: 6 4; }
+.dg .frame.alt { stroke: var(--warn); }
+.dg .tag { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+.dg .tag.alt { fill: var(--warn-soft); stroke: var(--warn); }
+.dg .tag-t { font-size: 10.5px; fill: var(--accent); letter-spacing: .05em; text-transform: uppercase; }
+.dg .tag-t.alt { fill: var(--warn); }
+.dg .x { stroke: var(--bad); stroke-width: 2.4; }
+nav.scen { display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--mono); font-size: 13px; }
+nav.scen a { color: var(--ink); text-decoration: none; border: 1px solid var(--line); background: var(--surface); padding: 4px 10px; border-radius: 4px; }
+nav.scen a[aria-current="page"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+nav.scen a:hover { border-color: var(--accent); }
+ul.points { margin: 0; padding-left: 20px; max-width: 72ch; display: grid; gap: 6px; }
+.dg .edge.warn { stroke: var(--warn); }
+.dg .edge.warn.soft { stroke: var(--warn); stroke-dasharray: 4 3; }
+.dg .head.warn { fill: var(--warn); }
+.dg .ml.warn { fill: var(--warn); }
+.dg .edge.ok { stroke: var(--ok); }
+.dg .head.ok { fill: var(--ok); }
+.dg .edge.bad.solid { stroke: var(--bad); stroke-dasharray: none; }
+section a { color: var(--accent); }
+.pill.n { color: var(--ink); background: var(--surface); }
+
+
+.dg .ml.warn { fill: var(--warn); }
+.dg .ml.start { text-anchor: start; }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+th.num { text-align: right; }
+tr.total td { font-weight: 600; }
+
+main { max-width: 1340px; }
+header, nav.scen, section > h2, ul.points, figcaption { max-width: 1060px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="eyebrow">ventas-kafka-spark · diagrama de secuencia</span>
+    <h1>Escenario C · Analítica en Spark</h1>
+    <p class="lede">Cuando la simulación termina, Spark Structured Streaming lee payment.processed desde el inicio, procesa lo disponible una sola vez (AvailableNow) y muestra el resumen por producto.</p>
+  </header>
+  <nav class="scen"><a href="flujo-espa%C3%B1ol.html">Vista general</a><a href="escenario-a-venta-exitosa.html">A</a><a href="escenario-b-sin-stock.html">B</a><a href="escenario-c-analitica-spark.html" aria-current="page">C</a><a href="escenario-d-arranque-start-sh.html">D</a><a href="../../index.html">Documentación</a><a href="../english/scenario-c-spark-analytics.html" lang="en">English</a></nav>
+  <section>
+    <figure>
+      <div class="canvas">
+<svg class="dg seq" viewBox="0 0 1070 948" style="min-width:1030px" role="img" aria-label="Escenario C · Analítica en Spark: Cuando la simulación termina, Spark Structured Streaming lee payment.processed desde el inicio, procesa lo disponible una sola vez (AvailableNow) y muestra el resumen por producto.">
+<defs>
+<marker id="Pah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="Pahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head soft" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="Pahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head bad" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="Pahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head warn" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="Paho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head ok" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+<line class="life" x1="115" y1="66" x2="115" y2="948"/>
+<line class="life" x1="325" y1="66" x2="325" y2="948"/>
+<line class="life" x1="535" y1="66" x2="535" y2="948"/>
+<line class="life" x1="745" y1="66" x2="745" y2="948"/>
+<line class="life" x1="955" y1="66" x2="955" y2="948"/>
+<rect class="box" x="30" y="14" width="170" height="52" rx="4"/><text class="title" x="115" y="36" text-anchor="middle">start.sh</text><text class="lbl" x="115" y="54" text-anchor="middle">docker compose run</text>
+<rect class="box" x="240" y="14" width="170" height="52" rx="4"/><text class="title" x="325" y="36" text-anchor="middle">AnaliticaSpark</text><text class="lbl" x="325" y="54" text-anchor="middle">main()</text>
+<rect class="box" x="450" y="14" width="170" height="52" rx="4"/><text class="title" x="535" y="36" text-anchor="middle">SparkSession</text><text class="lbl" x="535" y="54" text-anchor="middle">local[*]</text>
+<rect class="box" x="660" y="14" width="170" height="52" rx="4"/><text class="title" x="745" y="36" text-anchor="middle">Kafka</text><text class="lbl" x="745" y="54" text-anchor="middle">payment.processed</text>
+<rect class="box" x="870" y="14" width="170" height="52" rx="4"/><text class="title" x="955" y="36" text-anchor="middle">Consola</text><text class="lbl" x="955" y="54" text-anchor="middle">format(&quot;console&quot;)</text>
+<rect class="phase" x="10" y="96" width="1050" height="24" rx="3"/>
+<text class="phase-t" x="22" y="113">Arrancar Spark</text>
+<line class="edge" x1="115" y1="146" x2="323" y2="146" marker-end="url(#Pah)"/>
+<text class="ml" x="220" y="139" text-anchor="middle">run --rm --no-deps analitica</text>
+<path class="edge" d="M325 172 H359 V194 H328" marker-end="url(#Pah)"/>
+<text class="ml" x="367" y="187" text-anchor="start">KAFKA_BOOTSTRAP = kafka:9092</text>
+<line class="edge" x1="325" y1="226" x2="533" y2="226" marker-end="url(#Pah)"/>
+<text class="ml" x="430" y="219" text-anchor="middle">builder().master(local[*]).getOrCreate()</text>
+<line class="edge soft" x1="535" y1="260" x2="327" y2="260" marker-end="url(#Pahs)"/>
+<text class="ml soft" x="430" y="253" text-anchor="middle">SparkSession · logLevel WARN</text>
+<rect class="phase" x="10" y="282" width="1050" height="24" rx="3"/>
+<text class="phase-t" x="22" y="299">Leer los pagos</text>
+<line class="edge" x1="325" y1="332" x2="533" y2="332" marker-end="url(#Pah)"/>
+<text class="ml" x="430" y="325" text-anchor="middle">readStream kafka · subscribe payment.processed</text>
+<line class="edge" x1="535" y1="366" x2="743" y2="366" marker-end="url(#Pah)"/>
+<text class="ml" x="640" y="359" text-anchor="middle">startingOffsets = earliest</text>
+<line class="edge soft" x1="745" y1="400" x2="537" y2="400" marker-end="url(#Pahs)"/>
+<text class="ml soft" x="640" y="393" text-anchor="middle">1 PagoProcesado (JSON)</text>
+<path class="edge" d="M535 426 H569 V448 H538" marker-end="url(#Pah)"/>
+<text class="ml" x="577" y="441" text-anchor="start">from_json(value, esquema) → p.*</text>
+<rect class="phase" x="10" y="468" width="1050" height="24" rx="3"/>
+<text class="phase-t" x="22" y="485">Transformar</text>
+<path class="edge" d="M535 510 H569 V532 H538" marker-end="url(#Pah)"/>
+<text class="ml" x="577" y="525" text-anchor="start">explode(lineas) → una fila por línea</text>
+<path class="edge" d="M535 556 H569 V578 H538" marker-end="url(#Pah)"/>
+<text class="ml" x="577" y="571" text-anchor="start">groupBy(producto) · sum(cantidad, subtotal, iva, total)</text>
+<rect class="phase" x="10" y="598" width="1050" height="24" rx="3"/>
+<text class="phase-t" x="22" y="615">Escribir el resumen</text>
+<line class="edge" x1="325" y1="648" x2="533" y2="648" marker-end="url(#Pah)"/>
+<text class="ml" x="430" y="641" text-anchor="middle">writeStream · complete · Trigger.AvailableNow()</text>
+<line class="edge" x1="535" y1="682" x2="953" y2="682" marker-end="url(#Pah)"/>
+<text class="ml ok" x="745" y="675" text-anchor="middle">Batch 0</text>
+<rect class="st n" x="749.3" y="702" width="310.7" height="28" rx="4"/>
+<text class="" x="904.6" y="721" text-anchor="middle">Playera azul · 2 · 100.0 · 16.0 · 116.0</text>
+<rect class="st n" x="727.4" y="742" width="332.6" height="28" rx="4"/>
+<text class="" x="893.7" y="761" text-anchor="middle">Levi&#x27;s 502 azul · 1 · 600.0 · 96.0 · 696.0</text>
+<line class="edge soft" x1="535" y1="796" x2="327" y2="796" marker-end="url(#Pahs)"/>
+<text class="ml soft" x="430" y="789" text-anchor="middle">awaitTermination() regresa</text>
+<line class="edge" x1="325" y1="830" x2="533" y2="830" marker-end="url(#Pah)"/>
+<text class="ml" x="430" y="823" text-anchor="middle">spark.stop()</text>
+<line class="edge soft" x1="325" y1="864" x2="117" y2="864" marker-end="url(#Pahs)"/>
+<text class="ml ok" x="220" y="857" text-anchor="middle">exit 0 · contenedor eliminado (--rm)</text>
+<rect class="st ok" x="10" y="890" width="1050" height="28" rx="4"/>
+<text class="t-ok" x="535" y="910" text-anchor="middle">Resultado: 3 unidades · subtotal 700.0 · IVA 112.0 · total 812.0, en dos filas por producto</text>
+</svg>
+      </div>
+      <figcaption>Flechas sólidas: llamadas o mensajes publicados. Punteadas: respuestas o retornos. Verde: éxito. Rojo: rechazos y errores. Cajas ámbar punteadas: ramas alternativas; cajas azules punteadas: pasos opcionales o bucles.</figcaption>
+    </figure>
+  </section>
+  <section>
+    <h2>Qué observar</h2>
+    <ul class="points"><li>Spark corre en su propio contenedor y solo arranca después de que <code>simulacion</code> terminó, así que lee eventos ya publicados.</li><li><code>startingOffsets = earliest</code> hace que lea el topic desde el principio; por eso <code>start.sh</code> borra los volúmenes antes de cada corrida, para no contar pagos viejos.</li><li>El esquema de <code>from_json</code> debe coincidir con los records <code>PagoProcesado</code> y <code>LineaPagada</code>; un campo mal nombrado llega como <code>null</code> sin error.</li><li><code>Trigger.AvailableNow()</code> procesa lo que hay en el topic y termina, en lugar de quedarse escuchando como un stream normal.</li><li>El checkpoint vive en <code>/tmp/analitica-checkpoint</code> dentro del contenedor y desaparece con <code>--rm</code>.</li></ul>
+  </section>
+</main>
+</body>
+</html>

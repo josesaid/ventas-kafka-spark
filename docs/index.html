@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ventas-kafka-spark</title>
+<style>
+  :root {
+    --azul: #4338ca;
+    --azul-claro: #c7d2fe;
+    --azul-suave: #eef2ff;
+    --texto: #0f172a;
+    --gris: #475569;
+    --blanco: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--blanco);
+    color: var(--texto);
+    line-height: 1.6;
+  }
+  header {
+    background: var(--azul);
+    color: var(--blanco);
+    padding: 48px 16px;
+    text-align: center;
+  }
+  header h1 { margin: 0 0 8px; font-size: 2rem; }
+  header p { margin: 0; opacity: 0.9; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; }
+  section { margin: 40px 0; }
+  h2 {
+    color: var(--azul);
+    border-bottom: 3px solid var(--azul-claro);
+    padding-bottom: 6px;
+  }
+  .tarjetas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+  .tarjeta {
+    background: var(--azul-suave);
+    border: 1px solid var(--azul-claro);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .tarjeta h3 { margin: 0 0 6px; color: var(--azul); font-size: 1.05rem; }
+  .tarjeta p { margin: 0; color: var(--gris); font-size: 0.95rem; }
+  .pasos { list-style: none; padding: 0; counter-reset: paso; }
+  .pasos li {
+    counter-increment: paso;
+    position: relative;
+    padding: 14px 16px 14px 56px;
+    margin-bottom: 12px;
+    background: var(--azul-suave);
+    border-left: 4px solid var(--azul);
+    border-radius: 8px;
+  }
+  .pasos li::before {
+    content: counter(paso);
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--azul);
+    color: var(--blanco);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+  }
+  .pasos strong { color: var(--azul); }
+  .topic {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--azul-claro);
+    color: var(--azul);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--blanco);
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--azul-claro);
+  }
+  th { background: var(--azul); color: var(--blanco); }
+  tr:nth-child(even) td { background: var(--azul-suave); }
+  .total td { font-weight: 700; color: var(--azul); }
+  pre {
+    background: var(--texto);
+    color: var(--blanco);
+    padding: 16px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 0.9rem;
+  }
+  .arbol { white-space: pre; font-size: 0.85rem; }
+  .nota {
+    background: var(--azul-claro);
+    border-left: 4px solid var(--azul);
+    padding: 12px 16px;
+    border-radius: 6px;
+  }
+  footer {
+    text-align: center;
+    color: var(--gris);
+    padding: 24px 16px 40px;
+    font-size: 0.9rem;
+  }
+  @media (max-width: 600px) {
+    header h1 { font-size: 1.6rem; }
+    table, thead, tbody, tr, td, th { display: block; }
+    th { display: none; }
+    td { border-bottom: none; padding: 4px 12px; }
+    tr { border-bottom: 1px solid var(--azul-claro); padding: 8px 0; }
+  }
+
+  .total td { color: #ea580c; }
+  .nota { border-left-color: #f97316; }
+  .pasos li { border-left-color: #f97316; }
+  .pasos li::before { background: #f97316; }
+  .topic { color: #4338ca; }
+
+  a.tarjeta { display: block; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
+  a.tarjeta:hover, a.tarjeta:focus-visible { border-color: var(--azul); transform: translateY(-2px); }
+  .idioma { margin: 24px 0 12px; font-size: 1rem; color: var(--gris); text-transform: uppercase; letter-spacing: .06em; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ventas-kafka-spark</h1>
+  <p>Simulación de una venta entre microservicios comunicados por Kafka, con analítica en Spark</p>
+</header>
+
+<main>
+
+<section>
+  <h2>¿Qué hace?</h2>
+  <p>Said Olano compra en una sola venta <strong>2 playeras azules</strong> a $50.00 cada una y <strong>un pantalón Levi's 502 azul</strong> a $600.00 (precios antes de IVA). La compra recorre cinco microservicios simulados. Cada uno escucha un evento de Kafka, hace su trabajo y publica el siguiente. Al final, Spark muestra un resumen de ventas por producto.</p>
+</section>
+
+<section>
+  <h2>Los microservicios</h2>
+  <div class="tarjetas">
+    <div class="tarjeta"><h3>Ventas</h3><p>Registra la compra con sus líneas y publica el evento inicial.</p></div>
+    <div class="tarjeta"><h3>Inventario</h3><p>Reserva todas las líneas si hay stock. Si no, rechaza la venta.</p></div>
+    <div class="tarjeta"><h3>Orden</h3><p>Crea la orden con el subtotal de la compra.</p></div>
+    <div class="tarjeta"><h3>Pago</h3><p>Calcula el IVA del 16% por línea y el total a cobrar.</p></div>
+    <div class="tarjeta"><h3>Entrega</h3><p>Programa la entrega del pedido.</p></div>
+    <div class="tarjeta"><h3>Analítica (Spark)</h3><p>Lee los pagos y muestra unidades, IVA y total por producto.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Flujo paso a paso</h2>
+  <ol class="pasos">
+    <li><strong>Ventas</strong> publica en <span class="topic">sale.created</span>.</li>
+    <li><strong>Inventario</strong> escucha <span class="topic">sale.created</span> y publica <span class="topic">inventory.reserved</span>.</li>
+    <li><strong>Orden</strong> escucha <span class="topic">inventory.reserved</span> y publica <span class="topic">order.created</span>.</li>
+    <li><strong>Pago</strong> escucha <span class="topic">order.created</span>, calcula el IVA y publica <span class="topic">payment.processed</span>.</li>
+    <li><strong>Entrega</strong> escucha <span class="topic">payment.processed</span> y publica <span class="topic">delivery.scheduled</span>.</li>
+    <li><strong>Monitor</strong> escucha <span class="topic">delivery.scheduled</span> y da por terminado el flujo.</li>
+    <li><strong>Spark</strong> lee <span class="topic">payment.processed</span> y muestra el resumen por producto.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Diagramas de secuencia</h2>
+  <p>Cada escenario paso a paso, con cada mensaje entre los servicios y Kafka.</p>
+  <h3 class="idioma">Español</h3>
+  <div class="tarjetas">
+    <a class="tarjeta" href="diagramas/espa%C3%B1ol/flujo-espa%C3%B1ol.html"><h3>Vista general</h3><p>Servicios, topics, decisión de inventario y los cuatro escenarios.</p></a>
+    <a class="tarjeta" href="diagramas/espa%C3%B1ol/escenario-a-venta-exitosa.html"><h3>A · Venta exitosa</h3><p>La venta recorre los cinco servicios hasta programar la entrega.</p></a>
+    <a class="tarjeta" href="diagramas/espa%C3%B1ol/escenario-b-sin-stock.html"><h3>B · Sin stock</h3><p>Inventario rechaza la venta y el flujo agota su tiempo de espera.</p></a>
+    <a class="tarjeta" href="diagramas/espa%C3%B1ol/escenario-c-analitica-spark.html"><h3>C · Analítica en Spark</h3><p>Spark lee los pagos y muestra el resumen por producto.</p></a>
+    <a class="tarjeta" href="diagramas/espa%C3%B1ol/escenario-d-arranque-start-sh.html"><h3>D · Arranque con start.sh</h3><p>Limpieza, build, Kafka sano, simulación y analítica.</p></a>
+  </div>
+  <h3 class="idioma" lang="en">English</h3>
+  <div class="tarjetas" lang="en">
+    <a class="tarjeta" href="diagramas/english/workflow-english.html"><h3>Overview</h3><p>Services, topics, inventory decision and the four scenarios.</p></a>
+    <a class="tarjeta" href="diagramas/english/scenario-a-successful-sale.html"><h3>A · Successful sale</h3><p>The sale goes through all five services until delivery is scheduled.</p></a>
+    <a class="tarjeta" href="diagramas/english/scenario-b-out-of-stock.html"><h3>B · Out of stock</h3><p>Inventory rejects the sale and the flow times out.</p></a>
+    <a class="tarjeta" href="diagramas/english/scenario-c-spark-analytics.html"><h3>C · Spark analytics</h3><p>Spark reads the payments and prints the per-product summary.</p></a>
+    <a class="tarjeta" href="diagramas/english/scenario-d-start-sh-startup.html"><h3>D · Startup with start.sh</h3><p>Cleanup, build, healthy Kafka, simulation and analytics.</p></a>
+  </div>
+</section>
+
+<section>
+  <h2>La compra y el cálculo de IVA</h2>
+  <table>
+    <thead><tr><th>Producto</th><th>Subtotal</th><th>IVA 16%</th><th>Total</th></tr></thead>
+    <tbody>
+      <tr><td>2 × Playera azul ($50 c/u)</td><td>$100.00</td><td>$16.00</td><td>$116.00</td></tr>
+      <tr><td>1 × Pantalón Levi's 502 azul</td><td>$600.00</td><td>$96.00</td><td>$696.00</td></tr>
+      <tr class="total"><td>Venta completa</td><td>$700.00</td><td>$112.00</td><td>$812.00</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Estructura del proyecto</h2>
+  <pre class="arbol">ventas-kafka-spark/
+├── docker-compose.yml        Kafka + simulación + Spark
+├── pom.xml                   Maven agregador
+├── docs/index.html           esta página
+├── docs/diagramas/           diagramas de secuencia (español y english)
+├── simulacion-kafka/         Spring Boot (Java 21)
+│   └── .../simulacion/
+│       ├── SimulacionApplication   arranca la compra
+│       ├── common/                 eventos, topics, monitor
+│       ├── ventas/
+│       ├── inventario/
+│       ├── orden/
+│       ├── pago/                   incluye el cálculo de IVA
+│       └── entrega/
+└── analitica-spark/          Spark 4.0 (Java 21)
+    └── .../analitica/AnaliticaSparkApplication</pre>
+</section>
+
+<section>
+  <h2>Cómo ejecutarlo</h2>
+  <pre>docker compose up --build</pre>
+  <p class="nota">La simulación termina cuando se programa la entrega. Después Spark procesa el topic de pagos y muestra el resumen en la consola.</p>
+</section>
+
+</main>
+
+<footer>
+  Proyecto de simulación · Java 21 · Spring Boot · Apache Kafka · Apache Spark
+</footer>
+
+</body>
+</html>
