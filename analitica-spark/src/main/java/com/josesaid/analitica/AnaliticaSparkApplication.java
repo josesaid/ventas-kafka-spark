@@ -64,7 +64,7 @@ public class AnaliticaSparkApplication {
                 sum("cantidad").as("unidades"),
                 sum("subtotal").as("subtotal"),
                 sum("iva").as("iva_recaudado"),
-                sum("total").as("cltotal_vendido"));
+                sum("total").as("total_vendido"));
 
         StreamingQuery consulta = resumen.writeStream()
                 .outputMode("complete")
