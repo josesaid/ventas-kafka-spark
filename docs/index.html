@@ -133,6 +133,11 @@
 
   a.tarjeta { display: block; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
   a.tarjeta:hover, a.tarjeta:focus-visible { border-color: var(--azul); transform: translateY(-2px); }
+  a.tarjeta { cursor: pointer; }
+  a.tarjeta:hover { background: var(--azul-claro); }
+  a.tarjeta:hover h3, a.tarjeta:focus-visible h3 { text-decoration: underline; }
+  a.tarjeta h3::after { content: " →"; display: inline-block; transition: transform .15s; }
+  a.tarjeta:hover h3::after, a.tarjeta:focus-visible h3::after { transform: translateX(4px); }
   .idioma { margin: 24px 0 12px; font-size: 1rem; color: var(--gris); text-transform: uppercase; letter-spacing: .06em; }
 </style>
 </head>
